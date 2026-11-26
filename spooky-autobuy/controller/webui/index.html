@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Spooky AutoBuy — панель</title>
+<style>
+  :root { color-scheme: dark; }
+  body { font-family: system-ui, sans-serif; background:#0e0e10; color:#e5e7eb; margin:0; padding:24px; }
+  .card { background:#17171a; border-radius:12px; padding:20px; margin-bottom:16px; max-width:640px; }
+  h2,h3 { margin:0 0 12px; }
+  label { display:block; margin:14px 0 4px; font-size:14px; color:#9ca3af; }
+  input[type=range] { width:100%; accent-color:#4ade80; }
+  .val { color:#4ade80; font-weight:600; }
+  button { background:#4ade80; color:#000; border:0; padding:10px 18px; border-radius:8px; cursor:pointer; font-weight:700; margin-right:8px; }
+  button.sec { background:#374151; color:#e5e7eb; }
+  pre { background:#0b0b0d; padding:12px; border-radius:8px; max-height:280px; overflow:auto; font-size:12px; }
+  .row { display:flex; gap:8px; align-items:center; }
+  .row input[type=text], .row input[type=number] { flex:1; background:#0b0b0d; border:1px solid #2a2a2e; color:#e5e7eb; padding:8px; border-radius:6px; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h2>Настройки авто-бая (Spooky)</h2>
+    <label><input type="checkbox" id="enabled"> Включить автобай</label>
+
+    <label>Максимальная цена за предмет: <span class="val" id="maxPriceVal">1000</span></label>
+    <input type="range" id="maxPrice" min="0" max="100000" step="10" value="1000">
+
+    <label>Скидка от средней (%): <span class="val" id="discountVal">20</span></label>
+    <input type="range" id="discount" min="0" max="80" step="1" value="20">
+
+    <label>Минимум лотов для средней: <span class="val" id="minSamplesVal">3</span></label>
+    <input type="range" id="minSamples" min="1" max="20" step="1" value="3">
+
+    <label>Интервал сканирования (мс): <span class="val" id="intervalVal">10000</span></label>
+    <input type="range" id="interval" min="2000" max="60000" step="1000" value="10000">
+
+    <div style="margin-top:16px"><button id="save">Сохранить и применить</button></div>
+  </div>
+
+  <div class="card">
+    <h3>Запуск бота</h3>
+    <div class="row">
+      <input type="text" id="vpsId" placeholder="VPS ID (например vps-1)">
+      <input type="text" id="nick" placeholder="Ник (необязательно)">
+      <button class="sec" id="startBtn">Запустить</button>
+      <button class="sec" id="stopBtn">Остановить</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Перевод /pay</h3>
+    <div class="row">
+      <input type="text" id="from" placeholder="От кого">
+      <input type="text" id="to" placeholder="Кому">
+      <input type="number" id="amount" placeholder="Сумма">
+      <button class="sec" id="transferBtn">Отправить</button>
+    </div>
+  </div>
+
+  <div class="card"><h3>Агенты и боты</h3><pre id="agents"></pre></div>
+  <div class="card"><h3>Снапшот цен</h3><pre id="prices"></pre></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+  const s = io();
+  const $ = id => document.getElementById(id);
+  const bind = (id, out) => $(id).addEventListener('input', () => $(out).textContent = $(id).value);
+  bind('maxPrice','maxPriceVal'); bind('discount','discountVal'); bind('minSamples','minSamplesVal'); bind('interval','intervalVal');
+
+  async function loadSettings() {
+    const cfg = await (await fetch('/api/settings')).json();
+    $('enabled').checked = !!cfg.enabled;
+    $('maxPrice').value = cfg.maxPrice; $('maxPriceVal').textContent = cfg.maxPrice;
+    $('discount').value = cfg.discountPercent; $('discountVal').textContent = cfg.discountPercent;
+    $('minSamples').value = cfg.minSamples; $('minSamplesVal').textContent = cfg.minSamples;
+    $('interval').value = cfg.scanIntervalMs; $('intervalVal').textContent = cfg.scanIntervalMs;
+  }
+  $('save').onclick = async () => {
+    const body = {
+      enabled: $('enabled').checked,
+      maxPrice: +$('maxPrice').value,
+      discountPercent: +$('discount').value,
+      minSamples: +$('minSamples').value,
+      scanIntervalMs: +$('interval').value,
+    };
+    const j = await (await fetch('/api/settings', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify(body) })).json();
+    if (j.ok) alert('Применено на всех агентах');
+  };
+  $('startBtn').onclick = () => fetch('/api/start', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ vpsId: $('vpsId').value, nick: $('nick').value })});
+  $('stopBtn').onclick = () => fetch('/api/stop', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ vpsId: $('vpsId').value })});
+  $('transferBtn').onclick = () => fetch('/api/transfer', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ from: $('from').value, to: $('to').value, amount: +$('amount').value })});
+  s.on('agents:update', a => $('agents').textContent = JSON.stringify(a, null, 2));
+  s.on('price:broadcast', p => $('prices').textContent = JSON.stringify(p.items, null, 2).slice(0, 5000));
+  loadSettings();
+</script>
+</body>
+</html>

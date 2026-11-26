@@ -1,0 +1,17 @@
+{
+  "name": "spooky-autobuy",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "controller": "node controller/index.js",
+    "agent": "node agent/index.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "socket.io": "^4.7.5",
+    "socket.io-client": "^4.7.5",
+    "mineflayer": "^4.20.0",
+    "minecraft-data": "^3.75.0"
+  }
+}
